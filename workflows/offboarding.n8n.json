@@ -1,0 +1,541 @@
+{
+  "name": "Offboarding (sample)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# 1. Okta signals the change\nAn Okta event hook calls this webhook as soon as a user is deactivated, so nobody has to file a ticket.",
+        "height": 400,
+        "width": 460,
+        "color": 5
+      },
+      "id": "3164b872-b439-4f0f-a073-3973b3c2e341",
+      "name": "Note: trigger",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "okta/user-deactivated",
+        "options": {}
+      },
+      "id": "bc0b0f40-f203-48ce-ad1a-53587a3dca25",
+      "name": "Okta event hook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b417a85a-3bd4-4169-a865-dba9e9d12594",
+              "leftValue": "={{ $json.body.data.events[0].eventType }}",
+              "rightValue": "user.lifecycle.deactivate",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7d266633-cbaf-4e96-a8b8-aeaa3a35c6f0",
+      "name": "User deactivated?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 2. Access is closed\nLook the person up, then end every open session so the single sign-on cut-off takes effect right away.",
+        "height": 400,
+        "width": 460,
+        "color": 3
+      },
+      "id": "9b1cd496-483e-4f01-a12b-91a5a1fb9ced",
+      "name": "Note: access",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        420,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "userId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.body.data.events[0].target[0].id }}"
+        }
+      },
+      "id": "6a36c00e-bda1-488b-a55d-519258351dd1",
+      "name": "Get user and manager",
+      "type": "n8n-nodes-base.okta",
+      "typeVersion": 1,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://example.okta.com/api/v1/users/{{ $json.id }}/sessions",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oktaApi"
+      },
+      "id": "9cb4c6fb-05ba-45dd-a862-386e7cf5329e",
+      "name": "Revoke Okta sessions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 3. Google Workspace is cleaned up\nThe account is suspended, mail goes to the manager, and files are handed over instead of disappearing.",
+        "height": 360,
+        "width": 660,
+        "color": 4
+      },
+      "id": "a0370ff4-5e3d-43a6-aead-c54924201375",
+      "name": "Note: google",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "user",
+        "operation": "update",
+        "userId": "={{ $('Get user and manager').item.json.profile.email }}",
+        "updateFields": {
+          "suspendUi": true
+        }
+      },
+      "id": "7d2b9567-a7cf-4c65-a855-1fb7c06cf1db",
+      "name": "Suspend Google account",
+      "type": "n8n-nodes-base.gSuiteAdmin",
+      "typeVersion": 1,
+      "position": [
+        960,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://gmail.googleapis.com/gmail/v1/users/{{ $('Get user and manager').item.json.profile.email }}/settings/autoForwarding",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { enabled: true, emailAddress: $('Get user and manager').item.json.profile.managerEmail, disposition: \"leaveInInbox\" } }}"
+      },
+      "id": "77516385-8689-4217-a85b-9f8edad87009",
+      "name": "Forward mail to manager",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1160,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://admin.googleapis.com/admin/datatransfer/v1/transfers",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { oldOwnerUserId: $('Get user and manager').item.json.profile.googleId, newOwnerUserId: $('Get user and manager').item.json.profile.managerGoogleId, applicationDataTransfers: [{ applicationId: \"55656082996\" }] } }}"
+      },
+      "id": "3c0e85d8-bc02-4355-abfa-26b5e17b8f63",
+      "name": "Transfer Drive files",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 4. Licenses come back\nFind the paid seats the person held and release each one, so the company stops paying for people who have left.",
+        "height": 360,
+        "width": 660,
+        "color": 6
+      },
+      "id": "74cfcec9-62e0-4c67-aa65-664346f13479",
+      "name": "Note: licenses",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://example.okta.com/api/v1/users/{{ $json.id }}/appLinks",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oktaApi"
+      },
+      "id": "01b06a95-26cc-4ef8-a8c4-43896860d315",
+      "name": "List app assignments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Apps that bill per seat. In production this list lives in a data table.\nconst PAID = ['google workspace', 'slack', 'zoom', 'figma', 'notion'];\n\nreturn $input.all().filter((item) =>\n  PAID.some((name) => item.json.label.toLowerCase().includes(name))\n);"
+      },
+      "id": "ec28a6bc-8247-482d-a98f-862be24b3cab",
+      "name": "Keep paid seats",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "=https://example.okta.com/api/v1/apps/{{ $json.appInstanceId }}/users/{{ $('Get user and manager').item.json.id }}",
+        "options": {},
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oktaApi"
+      },
+      "id": "f06b4647-0eed-42ff-ad75-e8d432b3ba1b",
+      "name": "Release each seat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 5. The team is told\nEvery step is written to the audit sheet, then IT and the manager get one Slack message saying the offboarding is done.",
+        "height": 360,
+        "width": 660,
+        "color": 7
+      },
+      "id": "dd7b825b-5ea9-446c-a8a8-83884c8bc040",
+      "name": "Note: report",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1580,
+        -160
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2923fcb4-dbeb-4b11-a9ab-709903341c5e",
+      "name": "Both branches done",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1640,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_AUDIT_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Offboarding log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $now.toISO() }}",
+            "User": "={{ $('Get user and manager').item.json.profile.email }}",
+            "Manager": "={{ $('Get user and manager').item.json.profile.managerEmail }}",
+            "Status": "Offboarded"
+          },
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "a871fa6d-771d-4d2d-a0a4-6f16c784f2a9",
+      "name": "Write audit row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1840,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#it-offboarding"
+        },
+        "text": "=:white_check_mark: *{{ $('Get user and manager').item.json.profile.displayName }}* is offboarded.\n• Okta sessions revoked\n• Google account suspended, mail forwarded to {{ $('Get user and manager').item.json.profile.managerEmail }}\n• Drive files transferred\n• Paid seats released",
+        "otherOptions": {}
+      },
+      "id": "faec32bd-1350-4f53-a99c-3727a034793a",
+      "name": "Tell IT and the manager",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2040,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# If any step fails\nIf a run fails, IT gets the error and a link to the run in Slack.",
+        "height": 360,
+        "width": 660,
+        "color": 2
+      },
+      "id": "9a7560e5-3c7d-496e-a6f1-bd458be3f0f9",
+      "name": "Note: failure",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1580,
+        220
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6ee8b832-6c74-46e9-a42a-6a137c0fd5e9",
+      "name": "On any failure",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#it-alerts"
+        },
+        "text": "=:rotating_light: Offboarding failed at *{{ $json.execution.lastNodeExecuted }}*\n{{ $json.execution.error.message }}\n{{ $json.execution.url }}",
+        "otherOptions": {}
+      },
+      "id": "59983d35-e23e-4266-ab52-74ccb5fec16e",
+      "name": "Alert IT",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1840,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "Okta event hook": {
+      "main": [
+        [
+          {
+            "node": "User deactivated?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "User deactivated?": {
+      "main": [
+        [
+          {
+            "node": "Get user and manager",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Get user and manager": {
+      "main": [
+        [
+          {
+            "node": "Revoke Okta sessions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revoke Okta sessions": {
+      "main": [
+        [
+          {
+            "node": "Suspend Google account",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "List app assignments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Suspend Google account": {
+      "main": [
+        [
+          {
+            "node": "Forward mail to manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forward mail to manager": {
+      "main": [
+        [
+          {
+            "node": "Transfer Drive files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transfer Drive files": {
+      "main": [
+        [
+          {
+            "node": "Both branches done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List app assignments": {
+      "main": [
+        [
+          {
+            "node": "Keep paid seats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep paid seats": {
+      "main": [
+        [
+          {
+            "node": "Release each seat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release each seat": {
+      "main": [
+        [
+          {
+            "node": "Both branches done",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Both branches done": {
+      "main": [
+        [
+          {
+            "node": "Write audit row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write audit row": {
+      "main": [
+        [
+          {
+            "node": "Tell IT and the manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On any failure": {
+      "main": [
+        [
+          {
+            "node": "Alert IT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

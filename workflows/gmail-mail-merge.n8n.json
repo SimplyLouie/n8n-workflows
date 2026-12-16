@@ -1,0 +1,486 @@
+{
+  "name": "Mail merge from Google Sheets to Gmail",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# 1. Runs every 15 minutes\nChange the interval in the trigger. Each run only picks up the rows that are waiting.",
+        "height": 540,
+        "width": 260,
+        "color": 5
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000001",
+      "name": "Note: runs every 15 minutes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 2. Set it up here\nOpen Settings and enter your sheet's address, the tab name, the name your emails come from, and the most emails to send in one run.",
+        "height": 540,
+        "width": 260,
+        "color": 4
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000002",
+      "name": "Note: set it up here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 3. Finds the rows to send\nReads the rows marked Ready, keeps the ones whose Send on date is today or earlier (or empty), and stops at the limit you set.",
+        "height": 540,
+        "width": 820,
+        "color": 6
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000003",
+      "name": "Note: finds the rows to send",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 4. Sends each email\nOne Gmail message per row. Write {name} in the subject or message and it becomes that row's Name.",
+        "height": 540,
+        "width": 260,
+        "color": 7
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000004",
+      "name": "Note: sends each email",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 5. Writes the result back\nThe row becomes Sent with the time, or Failed with the reason, so the next run leaves it alone.",
+        "height": 540,
+        "width": 300,
+        "color": 3
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000005",
+      "name": "Note: writes the result back",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000011",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8a4f1c2e-6b7d-4f3a-9e1c-0000000000a1",
+              "name": "sheetUrl",
+              "value": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SHEET/edit",
+              "type": "string"
+            },
+            {
+              "id": "8a4f1c2e-6b7d-4f3a-9e1c-0000000000a2",
+              "name": "sheetTab",
+              "value": "Emails",
+              "type": "string"
+            },
+            {
+              "id": "8a4f1c2e-6b7d-4f3a-9e1c-0000000000a3",
+              "name": "senderName",
+              "value": "Your Name",
+              "type": "string"
+            },
+            {
+              "id": "8a4f1c2e-6b7d-4f3a-9e1c-0000000000a4",
+              "name": "maxPerRun",
+              "value": 20,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000012",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $json.sheetTab }}"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Ready"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000013",
+      "name": "Rows marked Ready",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        560,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8a4f1c2e-6b7d-4f3a-9e1c-0000000000b1",
+              "leftValue": "={{ !String($json['Send on'] ?? '').trim() || DateTime.fromISO(String($json['Send on']).trim()) <= $now }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000014",
+      "name": "Due today or earlier",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        840,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": "={{ $('Settings').first().json.maxPerRun }}"
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000015",
+      "name": "Stay under the limit",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.Email }}",
+        "subject": "={{ String($json.Subject ?? '').replaceAll('{name}', $json.Name ?? '') }}",
+        "emailType": "text",
+        "message": "={{ String($json.Message ?? '').replaceAll('{name}', $json.Name ?? '') }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Settings').first().json.senderName }}"
+        }
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000016",
+      "name": "Send the email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        350
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Settings').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Settings').first().json.sheetTab }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Stay under the limit').item.json.row_number }}",
+            "Status": "Sent",
+            "Sent at": "={{ $now.toFormat('yyyy-LL-dd HH:mm') }}",
+            "Note": ""
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false,
+              "readOnly": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sent at",
+              "displayName": "Sent at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000017",
+      "name": "Mark as Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1680,
+        270
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Settings').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Settings').first().json.sheetTab }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Stay under the limit').item.json.row_number }}",
+            "Status": "Failed",
+            "Sent at": "",
+            "Note": "={{ $json.error?.message ?? $json.error ?? 'Unknown error' }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false,
+              "readOnly": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sent at",
+              "displayName": "Sent at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "8a4f1c2e-6b7d-4f3a-9e1c-000000000018",
+      "name": "Mark as Failed",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1680,
+        430
+      ]
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Rows marked Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rows marked Ready": {
+      "main": [
+        [
+          {
+            "node": "Due today or earlier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Due today or earlier": {
+      "main": [
+        [
+          {
+            "node": "Stay under the limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stay under the limit": {
+      "main": [
+        [
+          {
+            "node": "Send the email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send the email": {
+      "main": [
+        [
+          {
+            "node": "Mark as Sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark as Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

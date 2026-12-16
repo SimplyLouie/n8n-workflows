@@ -1,0 +1,169 @@
+{
+  "name": "Website uptime monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# 1. Runs on a schedule\nEvery 5 minutes by default. Change the interval in the trigger if you want it more or less often.",
+        "height": 420,
+        "width": 260,
+        "color": 5
+      },
+      "id": "5d0e6a0c-7b1f-4c8e-a3a1-000000000001",
+      "name": "Note: schedule",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-80, 60]
+    },
+    {
+      "parameters": {
+        "content": "# 2. Set it up here\nOpen Settings and enter the address to watch and your Slack incoming-webhook URL. Nothing else needs editing.",
+        "height": 420,
+        "width": 260,
+        "color": 4
+      },
+      "id": "5d0e6a0c-7b1f-4c8e-a3a1-000000000002",
+      "name": "Note: settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [200, 60]
+    },
+    {
+      "parameters": {
+        "content": "# 3. Checks the site\nRequests the page. Any answer other than 200, or no answer within 10 seconds, counts as down.",
+        "height": 420,
+        "width": 540,
+        "color": 6
+      },
+      "id": "5d0e6a0c-7b1f-4c8e-a3a1-000000000003",
+      "name": "Note: check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [480, 60]
+    },
+    {
+      "parameters": {
+        "content": "# 4. Alerts Slack\nPosts the address and what went wrong to your channel. No credentials are needed, only the webhook URL.",
+        "height": 420,
+        "width": 260,
+        "color": 3
+      },
+      "id": "5d0e6a0c-7b1f-4c8e-a3a1-000000000004",
+      "name": "Note: alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1040, 60]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 5 }]
+        }
+      },
+      "id": "5d0e6a0c-7b1f-4c8e-a3a1-000000000011",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 320]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5d0e6a0c-7b1f-4c8e-a3a1-0000000000a1",
+              "name": "siteUrl",
+              "value": "https://example.com",
+              "type": "string"
+            },
+            {
+              "id": "5d0e6a0c-7b1f-4c8e-a3a1-0000000000a2",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOURS",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5d0e6a0c-7b1f-4c8e-a3a1-000000000012",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [280, 320]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.siteUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "5d0e6a0c-7b1f-4c8e-a3a1-000000000013",
+      "name": "Check the site",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [560, 320],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5d0e6a0c-7b1f-4c8e-a3a1-0000000000b1",
+              "leftValue": "={{ $json.statusCode === 200 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5d0e6a0c-7b1f-4c8e-a3a1-000000000014",
+      "name": "Site down?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [840, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').item.json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: ':red_circle: ' + $('Settings').item.json.siteUrl + ' looks down. ' + ($json.statusCode ? 'It answered with status ' + $json.statusCode + '.' : 'It did not answer: ' + ($json.error?.message ?? $json.error ?? 'no response') + '.') }) }}",
+        "options": {}
+      },
+      "id": "5d0e6a0c-7b1f-4c8e-a3a1-000000000015",
+      "name": "Alert Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 320]
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": { "main": [[{ "node": "Settings", "type": "main", "index": 0 }]] },
+    "Settings": { "main": [[{ "node": "Check the site", "type": "main", "index": 0 }]] },
+    "Check the site": { "main": [[{ "node": "Site down?", "type": "main", "index": 0 }]] },
+    "Site down?": { "main": [[{ "node": "Alert Slack", "type": "main", "index": 0 }], []] }
+  },
+  "pinData": {},
+  "settings": { "executionOrder": "v1" }
+}
