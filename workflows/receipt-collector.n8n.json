@@ -1,0 +1,421 @@
+{
+  "name": "Receipt and invoice collector",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# 1. Runs every hour\nChange the interval in the trigger. Each email is handled once.",
+        "height": 540,
+        "width": 260,
+        "color": 5
+      },
+      "id": "f06d59a7-9587-5d9b-a2d2-7b821fadcd71",
+      "name": "Note: schedule",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 2. Set it up here\nOpen Settings and enter the Gmail search that finds your receipts, the Google Drive folder to save them in, and the sheet to log them to.",
+        "height": 540,
+        "width": 260,
+        "color": 4
+      },
+      "id": "76f3cf35-2c53-5158-8933-125a3fa8036b",
+      "name": "Note: settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 3. Finds receipt emails\nSearches Gmail for recent emails with an attachment that mention a receipt or an invoice, and skips the ones already saved.",
+        "height": 540,
+        "width": 540,
+        "color": 6
+      },
+      "id": "ab397943-9953-5f5b-983c-b6e9d63205e3",
+      "name": "Note: find",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 4. Pulls out the files\nDownloads the attachments and keeps the PDFs, plus images named like a receipt. It also reads the sender and looks for the total in the email.",
+        "height": 540,
+        "width": 540,
+        "color": 7
+      },
+      "id": "e9511d6d-c5de-5842-abb7-78098746b6c2",
+      "name": "Note: files",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 5. Saves and logs\nEach file goes into your Drive folder with the date and sender in its name, and a row is added to the sheet with the amount and a link to the file.",
+        "height": 540,
+        "width": 540,
+        "color": 3
+      },
+      "id": "a78952b2-4fee-547d-8b8c-cada06195226",
+      "name": "Note: save",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "06d3690b-19a6-5720-9a94-0ecdab5e62be",
+      "name": "Every hour",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "31f498a1-cfea-5bff-812b-d9247f8d5001",
+              "name": "searchQuery",
+              "value": "has:attachment newer_than:2d (receipt OR invoice OR \"order confirmation\")",
+              "type": "string"
+            },
+            {
+              "id": "31f498a1-cfea-5bff-812b-d9247f8d5002",
+              "name": "driveFolderUrl",
+              "value": "https://drive.google.com/drive/folders/REPLACE_WITH_YOUR_FOLDER",
+              "type": "string"
+            },
+            {
+              "id": "31f498a1-cfea-5bff-812b-d9247f8d5003",
+              "name": "sheetUrl",
+              "value": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SHEET/edit",
+              "type": "string"
+            },
+            {
+              "id": "31f498a1-cfea-5bff-812b-d9247f8d5004",
+              "name": "sheetTab",
+              "value": "Receipts",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "25c5e819-282c-54f0-b3f3-739d1e78c1e8",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 20,
+        "filters": {
+          "q": "={{ $json.searchQuery }}"
+        }
+      },
+      "id": "068e42a8-537e-5b54-9fba-ab8f367a5ceb",
+      "name": "Find receipt emails",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.id }}",
+        "options": {}
+      },
+      "id": "e4b88672-6e0b-54d4-980a-0a638e8145d1",
+      "name": "Skip emails already saved",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        840,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {
+          "downloadAttachments": true,
+          "dataPropertyAttachmentsPrefixName": "attachment_"
+        }
+      },
+      "id": "314c0e01-0a80-517a-8389-f9910650fc5e",
+      "name": "Download the attachments",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per file worth keeping: every PDF, and images whose name says receipt, invoice or bill.\nconst files = [];\nfor (const item of $input.all()) {\n  const mail = item.json;\n  const from = mail.from?.value?.[0] ?? {};\n  const vendor = String(from.name || from.address || mail.from?.text || 'Unknown').replace(/[\"<>]/g, '').trim();\n  const sent = DateTime.fromJSDate(new Date(mail.date ?? Date.now()));\n  const date = (sent.isValid ? sent : $now).toFormat('yyyy-LL-dd');\n\n  // The total: the last amount that follows a word like \"total\", or else the largest amount with a currency in the email.\n  const text = String(mail.text ?? mail.snippet ?? '').replace(/\\s+/g, ' ');\n  const MONEY = '((?:USD|EUR|GBP|PHP|AUD|CAD|SGD|[$€£₱])\\\\s?\\\\d[\\\\d,]*(?:\\\\.\\\\d{2})?|\\\\d[\\\\d,]*\\\\.\\\\d{2}\\\\s?(?:USD|EUR|GBP|PHP|AUD|CAD|SGD))';\n  const labelled = [...text.matchAll(new RegExp(`\\\\b(?:grand total|total|amount paid|amount due|amount charged|you paid)[^\\\\d$€£₱]{0,40}${MONEY}`, 'gi'))].pop();\n  const value = (amount) => Number(amount.replace(/[^\\d.]/g, ''));\n  const all = [...text.matchAll(new RegExp(MONEY, 'gi'))].map((match) => match[1]);\n  const amount = labelled?.[1] ?? all.sort((a, b) => value(b) - value(a))[0] ?? '';\n\n  for (const [key, file] of Object.entries(item.binary ?? {})) {\n    const name = String(file.fileName ?? key);\n    const isPdf = file.mimeType === 'application/pdf' || /\\.pdf$/i.test(name);\n    const isNamedImage = String(file.mimeType).startsWith('image/') && /receipt|invoice|bill/i.test(name);\n    if (!isPdf && !isNamedImage) continue;\n    const safeVendor = vendor.replace(/[^\\p{L}\\p{N} ._-]/gu, '').trim().slice(0, 40) || 'Unknown';\n    files.push({\n      json: { date, vendor, amount, subject: String(mail.subject ?? ''), fileName: `${date} ${safeVendor} - ${name}` },\n      binary: { data: file },\n    });\n  }\n}\nreturn files;"
+      },
+      "id": "c0f561b8-e1e8-5ae6-bcbb-6bfdd7205be1",
+      "name": "One item per file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "inputDataFieldName": "data",
+        "name": "={{ $json.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Settings').first().json.driveFolderUrl }}"
+        },
+        "options": {}
+      },
+      "id": "3ff9a21e-cd3a-515f-b7de-c5972e0a72fd",
+      "name": "Save to Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1680,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $('Settings').first().json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Settings').first().json.sheetTab }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Date": "={{ $('One item per file').item.json.date }}",
+            "Vendor": "={{ $('One item per file').item.json.vendor }}",
+            "Amount": "={{ $('One item per file').item.json.amount }}",
+            "Subject": "={{ $('One item per file').item.json.subject }}",
+            "File": "={{ $('One item per file').item.json.fileName }}",
+            "Link": "=https://drive.google.com/file/d/{{ $json.id }}/view"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Vendor",
+              "displayName": "Vendor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Amount",
+              "displayName": "Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "File",
+              "displayName": "File",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Link",
+              "displayName": "Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "c302d736-c548-571c-b879-deef55c4b97a",
+      "name": "Log the receipt",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1960,
+        350
+      ]
+    }
+  ],
+  "connections": {
+    "Every hour": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Find receipt emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find receipt emails": {
+      "main": [
+        [
+          {
+            "node": "Skip emails already saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip emails already saved": {
+      "main": [
+        [
+          {
+            "node": "Download the attachments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download the attachments": {
+      "main": [
+        [
+          {
+            "node": "One item per file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per file": {
+      "main": [
+        [
+          {
+            "node": "Save to Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Drive": {
+      "main": [
+        [
+          {
+            "node": "Log the receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,342 @@
+{
+  "name": "Morning briefing",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# 1. Runs every morning\nAt 7:00 in your n8n time zone. Change the hour in the trigger to suit you.",
+        "height": 540,
+        "width": 260,
+        "color": 5
+      },
+      "id": "3b98dac0-ef91-5497-8acf-ec8706f45182",
+      "name": "Note: schedule",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 2. Set it up here\nOpen Settings and enter where you are (for the weather), the people whose emails matter most, and your Slack incoming-webhook URL.",
+        "height": 540,
+        "width": 260,
+        "color": 4
+      },
+      "id": "0263b0b1-00d0-52e0-acf4-638ac912ac16",
+      "name": "Note: settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 3. Gathers your day\nReads today's meetings from Google Calendar, the forecast for your location, and unread emails from the people you listed.",
+        "height": 540,
+        "width": 820,
+        "color": 6
+      },
+      "id": "7cf1d914-9274-567a-a0b6-06c4aeb172a9",
+      "name": "Note: gather",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 4. Sends one message\nMeetings in order, the weather in a line, and the emails waiting for you, as a single Slack message.",
+        "height": 540,
+        "width": 540,
+        "color": 3
+      },
+      "id": "93a62b15-692a-5119-bcfc-24738d2d415e",
+      "name": "Note: send",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "c36e29f7-9298-5027-b286-c65380a25e7f",
+      "name": "Every morning at 7",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "037abbfc-7968-5d62-9595-e82d522ec001",
+              "name": "placeName",
+              "value": "Cebu City",
+              "type": "string"
+            },
+            {
+              "id": "037abbfc-7968-5d62-9595-e82d522ec002",
+              "name": "latitude",
+              "value": 10.3157,
+              "type": "number"
+            },
+            {
+              "id": "037abbfc-7968-5d62-9595-e82d522ec003",
+              "name": "longitude",
+              "value": 123.8854,
+              "type": "number"
+            },
+            {
+              "id": "037abbfc-7968-5d62-9595-e82d522ec004",
+              "name": "importantSenders",
+              "value": "[\"boss@example.com\", \"client@example.com\"]",
+              "type": "array"
+            },
+            {
+              "id": "037abbfc-7968-5d62-9595-e82d522ec005",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOURS",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "04a52657-c249-524b-a3a7-278adcaf9cab",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "timeMin",
+              "value": "={{ $now.startOf('day').toISO() }}"
+            },
+            {
+              "name": "timeMax",
+              "value": "={{ $now.endOf('day').toISO() }}"
+            },
+            {
+              "name": "singleEvents",
+              "value": "true"
+            },
+            {
+              "name": "orderBy",
+              "value": "startTime"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            }
+          ]
+        }
+      },
+      "id": "a86fe9f1-6a6f-5056-bd71-3f239c040e58",
+      "name": "Calendar for today",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        350
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "latitude",
+              "value": "={{ $('Settings').first().json.latitude }}"
+            },
+            {
+              "name": "longitude",
+              "value": "={{ $('Settings').first().json.longitude }}"
+            },
+            {
+              "name": "daily",
+              "value": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code"
+            },
+            {
+              "name": "timezone",
+              "value": "auto"
+            },
+            {
+              "name": "forecast_days",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "78b4354c-fb13-5750-b8be-017da0b8d386",
+      "name": "Weather for today",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        840,
+        350
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 10,
+        "filters": {
+          "q": "={{ 'is:unread in:inbox newer_than:1d ' + ($('Settings').first().json.importantSenders.length ? 'from:(' + $('Settings').first().json.importantSenders.join(' OR ') + ')' : 'is:important') }}"
+        }
+      },
+      "id": "12d57bfb-98b5-50f7-881b-3b0108af0eb3",
+      "name": "Unread from important people",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        350
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns today's meetings, the forecast and the waiting emails into one Slack message.\nconst settings = $('Settings').first().json;\nconst calendar = $('Calendar for today').first().json;\nconst weather = $('Weather for today').first().json;\nconst emails = $input.all().map((item) => item.json).filter((mail) => mail.id);\n\n// Slack reads <, > and & as markup, so they are escaped.\nconst clean = (text) =>\n  String(text ?? '')\n    .replace(/\\s+/g, ' ')\n    .trim()\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;');\n\nconst lines = [`*Good morning. Here is ${$now.toFormat('cccc, d LLLL')}.*`];\n\n// Weather: one line, left out if the forecast could not be read.\nconst SKY = [\n  [0, 'Clear'], [2, 'Partly cloudy'], [3, 'Cloudy'], [48, 'Fog'], [57, 'Drizzle'], [67, 'Rain'],\n  [77, 'Snow'], [82, 'Showers'], [86, 'Snow showers'], [99, 'Thunderstorms'],\n];\nconst daily = weather.daily;\nif (daily?.temperature_2m_max?.length) {\n  const sky = SKY.find(([code]) => daily.weather_code?.[0] <= code)?.[1] ?? 'Weather';\n  const rain = daily.precipitation_probability_max?.[0];\n  lines.push(\n    '',\n    `*Weather in ${clean(settings.placeName)}:* ${sky}, ${Math.round(daily.temperature_2m_min[0])} to ${Math.round(daily.temperature_2m_max[0])}°C` +\n      (rain == null ? '' : `, ${rain}% chance of rain`),\n  );\n}\n\n// Meetings: cancelled ones and the ones you declined are left out.\nconst meetings = (calendar.items ?? []).filter(\n  (event) =>\n    event.status !== 'cancelled' &&\n    !(event.attendees ?? []).some((person) => person.self && person.responseStatus === 'declined'),\n);\nlines.push('', `*Today's calendar* (${meetings.length})`);\nif (calendar.error) lines.push('Could not read the calendar this morning.');\nelse if (!meetings.length) lines.push('Nothing scheduled.');\nfor (const event of meetings) {\n  const time = event.start?.dateTime\n    ? `${DateTime.fromISO(event.start.dateTime).toFormat('HH:mm')} to ${DateTime.fromISO(event.end.dateTime).toFormat('HH:mm')}`\n    : 'All day';\n  const others = (event.attendees ?? []).filter((person) => !person.self && !person.resource).length;\n  lines.push(`• ${time}  ${clean(event.summary) || 'No title'}${others ? ` (${others} other${others > 1 ? 's' : ''})` : ''}`);\n}\n\n// Emails: sender and subject, newest first as Gmail returns them.\nlines.push('', `*Unread from important people* (${emails.length})`);\nif (!emails.length) lines.push('Nothing waiting.');\nfor (const mail of emails) {\n  const from = String(mail.From ?? mail.from?.text ?? '').replace(/<[^>]*>/g, '').replace(/\"/g, '');\n  lines.push(`• ${clean(from) || 'Unknown sender'}: <https://mail.google.com/mail/u/0/#inbox/${mail.threadId ?? mail.id}|${clean(mail.Subject ?? mail.subject) || 'No subject'}>`);\n}\n\nreturn [{ json: { text: lines.join('\\n'), meetings: meetings.length, emails: emails.length } }];"
+      },
+      "id": "c952ba82-9433-5ab2-8d7c-69ba0ba460ae",
+      "name": "Build the briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, unfurl_links: false, unfurl_media: false }) }}",
+        "options": {}
+      },
+      "id": "8b01b169-68ac-59b9-b119-1d3098322766",
+      "name": "Send to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        350
+      ]
+    }
+  ],
+  "connections": {
+    "Every morning at 7": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Calendar for today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calendar for today": {
+      "main": [
+        [
+          {
+            "node": "Weather for today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather for today": {
+      "main": [
+        [
+          {
+            "node": "Unread from important people",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unread from important people": {
+      "main": [
+        [
+          {
+            "node": "Build the briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the briefing": {
+      "main": [
+        [
+          {
+            "node": "Send to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

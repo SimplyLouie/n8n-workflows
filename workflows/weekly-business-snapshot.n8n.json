@@ -1,0 +1,233 @@
+{
+  "name": "Weekly business snapshot",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# 1. Runs every Monday\nAt 8:00 in your n8n time zone. Change the day or the hour in the trigger.",
+        "height": 540,
+        "width": 260,
+        "color": 5
+      },
+      "id": "6483df10-b8bb-5c5c-b243-da8d67aedc16",
+      "name": "Note: schedule",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 2. Set it up here\nOpen Settings and enter the address of the sheet that holds your numbers, the tab name, and your Slack incoming-webhook URL.",
+        "height": 540,
+        "width": 260,
+        "color": 4
+      },
+      "id": "61f844a0-69e0-5c93-b1b3-025dc32a573a",
+      "name": "Note: settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 3. Reads your numbers\nTakes the sheet, one row per week and one column per number you track, and compares the newest row with the one before it.",
+        "height": 540,
+        "width": 540,
+        "color": 6
+      },
+      "id": "422edfca-ad39-50bb-826f-4535805c1f95",
+      "name": "Note: read",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 4. Sends the snapshot\nOne line per number with this week's value and the change from last week, as a single Slack message.",
+        "height": 540,
+        "width": 260,
+        "color": 3
+      },
+      "id": "81ebfa27-e01a-5a9f-821d-f485fb8d353a",
+      "name": "Note: send",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "92af7915-f361-5af4-a251-dcd9e01e3379",
+      "name": "Every Monday at 8",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ad077c68-895e-5d16-8043-156994c92001",
+              "name": "sheetUrl",
+              "value": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_YOUR_SHEET/edit",
+              "type": "string"
+            },
+            {
+              "id": "ad077c68-895e-5d16-8043-156994c92002",
+              "name": "sheetTab",
+              "value": "Metrics",
+              "type": "string"
+            },
+            {
+              "id": "ad077c68-895e-5d16-8043-156994c92003",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOURS",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7c45063f-c0b2-5491-b841-14697095a653",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "={{ $json.sheetUrl }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $json.sheetTab }}"
+        },
+        "options": {}
+      },
+      "id": "1892a21e-2262-537e-9b66-8a1c53eb447c",
+      "name": "Read the numbers",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        560,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compares the newest row of the sheet with the one before it. The first column names the week; every other column is a number.\nconst rows = $input.all().map((item) => item.json);\nif (!rows.length) return [];\n\nconst columns = Object.keys(rows[0]).filter((name) => name !== 'row_number');\nconst [weekColumn, ...metrics] = columns;\nconst filled = rows.filter((row) => metrics.some((name) => String(row[name] ?? '').trim() !== ''));\nif (!filled.length) return [];\nconst current = filled[filled.length - 1];\nconst previous = filled[filled.length - 2];\n\n// \"$12,400.50\" and \"8%\" both count as numbers.\nconst number = (value) => {\n  const text = String(value ?? '').replace(/[^\\d.-]/g, '');\n  return text === '' || Number.isNaN(Number(text)) ? null : Number(text);\n};\nconst show = (value) => String(value ?? '').trim() || '-';\n\nconst clean = (text) => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst lines = [`*Weekly snapshot: ${clean(show(current[weekColumn]))}*`];\nif (previous) lines.push(`Compared with ${clean(show(previous[weekColumn]))}.`);\nlines.push('');\n\nfor (const name of metrics) {\n  const now = number(current[name]);\n  const before = previous ? number(previous[name]) : null;\n  let change = '';\n  if (now !== null && before !== null) {\n    const difference = now - before;\n    if (difference === 0) change = '  (no change)';\n    else {\n      const arrow = difference > 0 ? '▲' : '▼';\n      const percent = before === 0 ? '' : ` ${Math.abs((difference / before) * 100).toFixed(1)}%`;\n      change = `  ${arrow}${percent} from ${show(previous[name])}`;\n    }\n  }\n  lines.push(`• *${clean(name)}:* ${clean(show(current[name]))}${clean(change)}`);\n}\n\nreturn [{ json: { text: lines.join('\\n'), week: show(current[weekColumn]), metrics: metrics.length } }];"
+      },
+      "id": "f42766be-205a-5630-880e-57d79c7b8457",
+      "name": "Compare with last week",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, unfurl_links: false, unfurl_media: false }) }}",
+        "options": {}
+      },
+      "id": "b085333e-4d04-58d7-8902-24c58d71c873",
+      "name": "Send to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        350
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday at 8": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Read the numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the numbers": {
+      "main": [
+        [
+          {
+            "node": "Compare with last week",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare with last week": {
+      "main": [
+        [
+          {
+            "node": "Send to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

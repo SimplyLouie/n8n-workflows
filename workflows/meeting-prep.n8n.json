@@ -1,0 +1,337 @@
+{
+  "name": "Meeting prep",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# 1. Checks every 5 minutes\nLooks ahead for meetings about to start. Each meeting is prepared once.",
+        "height": 540,
+        "width": 260,
+        "color": 5
+      },
+      "id": "0c3e2d90-8b78-5cdc-bef9-8a8679f48519",
+      "name": "Note: schedule",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 2. Set it up here\nOpen Settings to choose how many minutes before a meeting the note arrives, and enter your Slack incoming-webhook URL.",
+        "height": 540,
+        "width": 260,
+        "color": 4
+      },
+      "id": "27273159-d931-5d42-9fbb-a912783a2659",
+      "name": "Note: settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 3. Finds the next meetings\nReads your Google Calendar for meetings with other people that start soon, and skips the ones already sent or that you declined.",
+        "height": 540,
+        "width": 820,
+        "color": 6
+      },
+      "id": "2c6b1b19-09bd-5515-b4e5-a872a1a70a77",
+      "name": "Note: find",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 4. Finds your last email\nFinds the most recent email between you and the people in the meeting, so you remember where things stand.",
+        "height": 540,
+        "width": 260,
+        "color": 7
+      },
+      "id": "6dce72b9-4e83-5e1f-8a63-44569aad5661",
+      "name": "Note: context",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 5. Sends the prep note\nWho is coming, the agenda from the invite, the link to join and your last email with them, as one Slack message per meeting.",
+        "height": 540,
+        "width": 540,
+        "color": 3
+      },
+      "id": "dc1b1135-9e83-55fe-a067-a151cc793352",
+      "name": "Note: send",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "a7b5fb0e-783b-593a-8da0-cdd1f3dc81cc",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "703d83a4-a3ef-5b6f-9e4e-766bf3dc5001",
+              "name": "minutesBefore",
+              "value": 15,
+              "type": "number"
+            },
+            {
+              "id": "703d83a4-a3ef-5b6f-9e4e-766bf3dc5002",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOURS",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "18bf3dcc-414a-57cf-b528-a83ac8d3b9a2",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "timeMin",
+              "value": "={{ $now.toISO() }}"
+            },
+            {
+              "name": "timeMax",
+              "value": "={{ $now.plus({ minutes: $json.minutesBefore }).toISO() }}"
+            },
+            {
+              "name": "singleEvents",
+              "value": "true"
+            },
+            {
+              "name": "orderBy",
+              "value": "startTime"
+            },
+            {
+              "name": "maxResults",
+              "value": "20"
+            }
+          ]
+        }
+      },
+      "id": "633690db-0cca-5cfd-9039-e66a6da7b450",
+      "name": "Meetings starting soon",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per meeting worth preparing for: it has a start time, other people, and you have not declined it.\nconst events = $input.first().json.items ?? [];\n\n// The invite's description can hold HTML; keep the words only.\nconst plain = (text) =>\n  String(text ?? '')\n    .replace(/<br\\s*\\/?>|<\\/p>|<\\/li>/gi, '\\n')\n    .replace(/<[^>]*>/g, '')\n    .replace(/&nbsp;/g, ' ')\n    .replace(/&amp;/g, '&')\n    .replace(/\\n{3,}/g, '\\n\\n')\n    .trim();\n\nconst meetings = [];\nfor (const event of events) {\n  if (event.status === 'cancelled' || !event.start?.dateTime) continue;\n  if (DateTime.fromISO(event.start.dateTime) <= $now) continue; // already started\n  const people = event.attendees ?? [];\n  if (people.some((person) => person.self && person.responseStatus === 'declined')) continue;\n  const others = people.filter((person) => !person.self && !person.resource && person.email);\n  if (!others.length) continue;\n\n  // Gmail search for the newest email to or from any of the first five people.\n  const emails = others.slice(0, 5).map((person) => person.email);\n  meetings.push({\n    json: {\n      key: `${event.id}@${event.start.dateTime}`,\n      title: event.summary ?? 'No title',\n      start: event.start.dateTime,\n      attendees: others.map((person) => ({ name: person.displayName ?? '', email: person.email })),\n      agenda: plain(event.description).slice(0, 600),\n      joinLink: event.hangoutLink ?? event.location ?? '',\n      eventLink: event.htmlLink ?? '',\n      emailQuery: `{${emails.map((email) => `from:${email} to:${email}`).join(' ')}}`,\n    },\n  });\n}\nreturn meetings;"
+      },
+      "id": "8a36ef3f-f4ea-537f-a168-b967df604c52",
+      "name": "One item per meeting",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.key }}",
+        "options": {}
+      },
+      "id": "9dbf72f8-d1ba-5632-8eef-04bd3e1934c8",
+      "name": "Skip meetings already sent",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 1,
+        "filters": {
+          "q": "={{ $json.emailQuery }}"
+        }
+      },
+      "id": "c0831488-9229-5fbd-b9fd-d45a0855f838",
+      "name": "Last email with them",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1400,
+        350
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Writes one Slack message per meeting, with the last email that involves someone in it.\nconst meetings = $('Skip meetings already sent').all().map((item) => item.json);\nconst mails = $input.all().map((item) => item.json).filter((mail) => mail.id);\n\n// Slack reads <, > and & as markup, so they are escaped.\nconst clean = (text) =>\n  String(text ?? '')\n    .replace(/[ \\t]+/g, ' ')\n    .trim()\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;');\nconst header = (mail, name) => String(mail[name] ?? mail[name.toLowerCase()]?.text ?? mail[name.toLowerCase()] ?? '');\n\nreturn meetings.map((meeting) => {\n  const start = DateTime.fromISO(meeting.start);\n  const minutes = Math.max(1, Math.round(start.diff($now, 'minutes').minutes));\n  const lines = [`*${clean(meeting.title)}* starts in ${minutes} min (${start.toFormat('HH:mm')})`];\n\n  const names = meeting.attendees.map((person) => clean(person.name || person.email));\n  lines.push(`*With:* ${names.slice(0, 8).join(', ')}${names.length > 8 ? ` and ${names.length - 8} more` : ''}`);\n  if (/^https?:\\/\\//.test(meeting.joinLink)) lines.push(`*Join:* <${meeting.joinLink}|open the call>`);\n  else if (meeting.joinLink) lines.push(`*Where:* ${clean(meeting.joinLink)}`);\n  if (meeting.agenda) lines.push('', '*Agenda*', clean(meeting.agenda));\n\n  // The newest email whose sender or recipients include someone from this meeting.\n  const mail = mails.find((candidate) => {\n    const people = `${header(candidate, 'From')} ${header(candidate, 'To')} ${header(candidate, 'Cc')}`.toLowerCase();\n    return meeting.attendees.some((person) => people.includes(person.email.toLowerCase()));\n  });\n  if (mail) {\n    const from = header(mail, 'From').replace(/<[^>]*>/g, '').replace(/\"/g, '');\n    lines.push(\n      '',\n      '*Last email with them*',\n      `<https://mail.google.com/mail/u/0/#all/${mail.threadId ?? mail.id}|${clean(header(mail, 'Subject')) || 'No subject'}> from ${clean(from) || 'unknown'}`,\n      clean(mail.snippet),\n    );\n  }\n  return { json: { text: lines.join('\\n'), title: meeting.title } };\n});"
+      },
+      "id": "7b32dc8f-147a-5fa4-8927-60b381cb205f",
+      "name": "Write the prep note",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, unfurl_links: false, unfurl_media: false }) }}",
+        "options": {}
+      },
+      "id": "8e052482-6e25-5783-8c00-beaf30ce7d2a",
+      "name": "Send to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1960,
+        350
+      ]
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Meetings starting soon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meetings starting soon": {
+      "main": [
+        [
+          {
+            "node": "One item per meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per meeting": {
+      "main": [
+        [
+          {
+            "node": "Skip meetings already sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip meetings already sent": {
+      "main": [
+        [
+          {
+            "node": "Last email with them",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Last email with them": {
+      "main": [
+        [
+          {
+            "node": "Write the prep note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the prep note": {
+      "main": [
+        [
+          {
+            "node": "Send to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

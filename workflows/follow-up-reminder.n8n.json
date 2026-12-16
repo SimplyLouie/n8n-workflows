@@ -1,0 +1,285 @@
+{
+  "name": "Follow-up reminder",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# 1. Runs on weekday mornings\nAt 8:30, Monday to Friday, in your n8n time zone. Change the time in the trigger.",
+        "height": 540,
+        "width": 260,
+        "color": 5
+      },
+      "id": "7942fd3c-f623-54a6-bc32-d3cd0c79db88",
+      "name": "Note: schedule",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 2. Set it up here\nOpen Settings to choose how many days to wait for a reply and how far back to look, and enter your Slack incoming-webhook URL.",
+        "height": 540,
+        "width": 260,
+        "color": 4
+      },
+      "id": "4ce3308b-cbf0-5f1a-9814-a027f80b9d9f",
+      "name": "Note: settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 3. Finds what you sent\nLists the conversations where you sent an email in that window, then opens each one to see who wrote last.",
+        "height": 540,
+        "width": 820,
+        "color": 6
+      },
+      "id": "719d1396-547e-5194-b8a4-30e539d3bab3",
+      "name": "Note: find",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        480,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# 4. Lists the ones with no reply\nKeeps the conversations where your email is still the last word, oldest first, and sends them as one Slack message. With none it sends nothing.",
+        "height": 540,
+        "width": 540,
+        "color": 3
+      },
+      "id": "d522fe87-c977-5739-954d-677d6992c459",
+      "name": "Note: send",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "918c491b-f7ba-5b6d-ac30-8600c54ccbac",
+      "name": "Weekdays at 8:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "21930cbc-1039-508c-9f94-ef076d1a5001",
+              "name": "waitDays",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "21930cbc-1039-508c-9f94-ef076d1a5002",
+              "name": "lookbackDays",
+              "value": 14,
+              "type": "number"
+            },
+            {
+              "id": "21930cbc-1039-508c-9f94-ef076d1a5003",
+              "name": "slackWebhookUrl",
+              "value": "https://hooks.slack.com/services/REPLACE/WITH/YOURS",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e351d911-df3d-5cdf-9c54-4b21bc2b08f4",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/threads",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ 'in:sent -in:chats older_than:' + $json.waitDays + 'd newer_than:' + $json.lookbackDays + 'd' }}"
+            },
+            {
+              "name": "maxResults",
+              "value": "50"
+            }
+          ]
+        }
+      },
+      "id": "06b1ef13-bcba-53c4-8173-0dd6c0b97538",
+      "name": "Conversations I wrote in",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        560,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per conversation found, so each can be opened.\nreturn ($input.first().json.threads ?? []).map((thread) => ({ json: { threadId: thread.id } }));"
+      },
+      "id": "14750752-5a74-59e2-8715-56d4efadd1a2",
+      "name": "One item per conversation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://gmail.googleapis.com/gmail/v1/users/me/threads/{{ $json.threadId }}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2",
+        "options": {}
+      },
+      "id": "5dbbcbb1-ed92-5d5d-a90b-b9dfe9627dbe",
+      "name": "Read the conversation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keeps the conversations where your email is the last one and it has waited long enough, oldest first.\nconst { waitDays } = $('Settings').first().json;\n\n// Addresses that never answer, so there is nothing to follow up.\nconst NO_REPLY = /no-?reply|do-?not-?reply|notifications?@|mailer-daemon|calendar-notification/i;\n\n// Slack reads <, > and & as markup, so they are escaped.\nconst clean = (text) =>\n  String(text ?? '')\n    .replace(/\\s+/g, ' ')\n    .trim()\n    .replace(/&/g, '&amp;')\n    .replace(/</g, '&lt;')\n    .replace(/>/g, '&gt;');\n\nconst waiting = [];\nfor (const item of $input.all()) {\n  const messages = (item.json.messages ?? []).filter((message) => !(message.labelIds ?? []).includes('DRAFT'));\n  const last = messages[messages.length - 1];\n  if (!last || !(last.labelIds ?? []).includes('SENT')) continue; // someone answered after you\n\n  const header = (name) => last.payload?.headers?.find((entry) => entry.name.toLowerCase() === name)?.value ?? '';\n  const to = header('to');\n  const address = (text) => (text.match(/[^\\s<>\"]+@[^\\s<>\",]+/)?.[0] ?? '').toLowerCase();\n  if (!to || NO_REPLY.test(to) || address(to) === address(header('from'))) continue; // a robot, or a note to yourself\n\n  const sent = DateTime.fromMillis(Number(last.internalDate));\n  const days = Math.floor($now.diff(sent, 'days').days);\n  if (days < waitDays) continue;\n\n  waiting.push({\n    days,\n    line: `• ${days} days: <https://mail.google.com/mail/u/0/#sent/${item.json.id}|${clean(header('subject')) || 'No subject'}> to ${clean(to.replace(/<[^>]*>/g, '').replace(/\"/g, '')) || clean(to)}`,\n  });\n}\nif (!waiting.length) return [];\n\nwaiting.sort((a, b) => b.days - a.days);\nconst text = [`*Waiting for a reply* (${waiting.length})`, `You wrote last in these conversations, ${waitDays} or more days ago.`, '', ...waiting.map((entry) => entry.line)].join('\\n');\nreturn [{ json: { text, waiting: waiting.length } }];"
+      },
+      "id": "2c8e4ec2-b7ce-5a88-b1e6-bbcaaac10ee6",
+      "name": "Keep the ones with no reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.slackWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, unfurl_links: false, unfurl_media: false }) }}",
+        "options": {}
+      },
+      "id": "59239bbe-4c88-5831-aa7c-d845a8dc83e1",
+      "name": "Send to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        350
+      ]
+    }
+  ],
+  "connections": {
+    "Weekdays at 8:30": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Conversations I wrote in",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversations I wrote in": {
+      "main": [
+        [
+          {
+            "node": "One item per conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per conversation": {
+      "main": [
+        [
+          {
+            "node": "Read the conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the conversation": {
+      "main": [
+        [
+          {
+            "node": "Keep the ones with no reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep the ones with no reply": {
+      "main": [
+        [
+          {
+            "node": "Send to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
